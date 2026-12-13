@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LongTail Lens — Crypto Long-Tail Analytics</title>
+<meta name="description" content="See beyond the top 50. Long-tail crypto analytics powered by CoinGecko, with a dedicated Solana ecosystem view.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='38' cy='38' r='26' fill='none' stroke='%2314f195' stroke-width='10'/><line x1='58' y1='58' x2='90' y2='90' stroke='%239945ff' stroke-width='12' stroke-linecap='round'/></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><span class="lens"></span><span class="tail"></span></div>
+    <div>
+      <h1>LongTail <span>Lens</span></h1>
+      <p>See beyond the top 50 · Powered by CoinGecko</p>
+    </div>
+  </div>
+  <nav class="topnav">
+    <a href="#trending">Trending</a><a href="#solana">Solana</a><a href="#explorer">Explorer</a><a href="#categories">Categories</a><a href="agent.html">Risk Agent →</a>
+  </nav>
+  <div class="actions">
+    <span id="statusPill" class="pill pill-loading">● Loading…</span>
+    <button id="refreshBtn" class="btn" type="button">↻ Refresh</button>
+    <button id="keyBtn" class="btn btn-ghost" type="button">API key</button>
+  </div>
+</header>
+
+<div id="sampleBanner" class="banner" hidden>
+  ⚠ <strong>SAMPLE DATA — API unreachable</strong> <span>(DATA CONTOH — API tidak terjangkau)</span>.
+  Everything below is illustrative placeholder data so the demo never renders blank. Add a CoinGecko API key or hit Refresh to retry live data.
+</div>
+<div id="keyPanel" class="keypanel" hidden>
+  <label>CoinGecko API key <span class="muted">(optional — the dashboard works keyless on the public API; a key raises rate limits)</span></label>
+  <div class="keyrow">
+    <select id="keyType" aria-label="Key type"><option value="demo">Demo key</option><option value="pro">Pro key</option></select>
+    <input id="keyInput" type="password" placeholder="CG-…" autocomplete="off" spellcheck="false">
+    <button id="keySave" class="btn" type="button">Save &amp; reload data</button>
+    <button id="keyClear" class="btn btn-ghost" type="button">Clear</button>
+  </div>
+  <p class="muted small">Stored only in your browser's localStorage. Never sent anywhere except CoinGecko's API hosts.</p>
+</div>
+
+<main>
+  <section class="hero">
+    <div>
+      <h2>The market doesn't end at #50.</h2>
+      <p>Most dashboards stare at Bitcoin and the mega-caps. <strong>LongTail Lens</strong> tracks ranks <strong>#51–#250</strong> — where momentum, illiquidity and Solana-ecosystem breakouts actually happen — and turns raw CoinGecko data into breadth, attention-vs-liquidity and category-rotation signals.</p>
+    </div>
+    <div class="hero-meta">
+      <div><span class="muted">Universe</span><strong>Ranks 51–250</strong></div>
+      <div><span class="muted">Source</span><strong>CoinGecko API v3</strong></div>
+      <div><span class="muted">Updated</span><strong id="updatedAt">—</strong></div>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="Key indicators"></section>
+
+  <section class="grid grid-3">
+    <article class="card" id="trending">
+      <header><h3>🔥 Trending now</h3><span class="muted small">CoinGecko search interest</span></header>
+      <ol id="trendingList" class="ranklist"><li class="muted">Loading…</li></ol>
+    </article>
+    <article class="card">
+      <header><h3>📈 Top gainers <span class="muted small">24h · long-tail</span></h3></header>
+      <ol id="gainersList" class="ranklist"><li class="muted">Loading…</li></ol>
+    </article>
+    <article class="card">
+      <header><h3>📉 Top losers <span class="muted small">24h · long-tail</span></h3></header>
+      <ol id="losersList" class="ranklist"><li class="muted">Loading…</li></ol>
+    </article>
+  </section>
+
+  <section class="card solana" id="solana">
+    <header class="card-head">
+      <div><h3>◎ Solana ecosystem</h3><p class="muted small">CoinGecko category <code>solana-ecosystem</code>, stablecoins excluded. The long tail's fastest chain, in one view.</p></div>
+      <div id="solanaStats" class="solana-stats"></div>
+    </header>
+    <div id="solanaOnchain" class="solana-stats" aria-label="Solana mainnet on-chain status">
+      <div><span class="muted">Solana mainnet (on-chain, public RPC)</span><strong>Loading slot / epoch / TPS…</strong></div>
+    </div>
+    <div class="grid grid-2">
+      <div>
+        <h4>Solana gainers (24h)</h4>
+        <ol id="solanaGainers" class="ranklist"></ol>
+      </div>
+      <div>
+        <h4>Largest Solana-ecosystem tokens</h4>
+        <div class="tablewrap"><table id="solanaTable"><thead><tr><th>#</th><th>Token</th><th>Price</th><th>24h</th><th>Market cap</th><th>Volume 24h</th><th>7d</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid grid-2">
+    <article class="card">
+      <header><h3>🎯 Attention vs. liquidity</h3><span class="muted small">24h move vs. trading volume — top-right is real momentum, top-left is a trap</span></header>
+      <canvas id="scatter" height="300" aria-label="Scatter plot of 24 hour change versus volume"></canvas>
+      <div id="insights" class="insights"></div>
+    </article>
+    <article class="card" id="categories">
+      <header><h3>🧭 Category rotation</h3><span class="muted small">Market cap &amp; 24h change by CoinGecko category</span></header>
+      <div id="categoryList" class="catlist"><p class="muted">Loading…</p></div>
+    </article>
+  </section>
+
+  <section class="card" id="explorer">
+    <header class="card-head">
+      <div><h3>🔭 Long-tail explorer</h3><p class="muted small">Ranks 51–250 · click any row for a 7-day chart and detail</p></div>
+      <div class="controls">
+        <input id="searchInput" type="search" placeholder="Search name or symbol…" aria-label="Search tokens">
+        <select id="sortSelect" aria-label="Sort by">
+          <option value="rank">Sort: Rank</option>
+          <option value="change24">Sort: 24h %</option>
+          <option value="change7">Sort: 7d %</option>
+          <option value="volume">Sort: Volume</option>
+          <option value="mcap">Sort: Market cap</option>
+          <option value="volRatio">Sort: Volume / MCap</option>
+        </select>
+        <label class="check"><input type="checkbox" id="hideStable" checked> Hide stablecoins</label>
+      </div>
+    </header>
+    <div class="tablewrap tall">
+      <table id="explorerTable">
+        <thead><tr><th>Rank</th><th>Token</th><th>Price</th><th>24h</th><th>7d</th><th>Market cap</th><th>Volume 24h</th><th>Vol/MCap</th><th>Last 7 days</th></tr></thead>
+        <tbody><tr><td colspan="9" class="muted">Loading market data…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="muted small" id="explorerCount"></p>
+  </section>
+
+  <section class="card detail" id="detail" hidden>
+    <header class="card-head">
+      <div><h3 id="detailTitle">Token detail</h3><p class="muted small" id="detailSub"></p></div>
+      <button class="btn btn-ghost" id="detailClose" type="button">Close ✕</button>
+    </header>
+    <div class="grid grid-2">
+      <canvas id="detailChart" height="260" aria-label="7 day price chart"></canvas>
+      <dl id="detailStats" class="stats"></dl>
+    </div>
+    <p><a id="detailAgentLink" href="agent.html">Run the Risk Agent due-diligence report on this token →</a></p>
+  </section>
+
+  <footer>
+    <p>Built for the <strong>Long Tail × CoinGecko</strong> hackathon (Superteam Earn) — Analytics, Data &amp; Media track.
+    Market data: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> (attributed wherever shown above).
+    Solana slot/epoch/TPS: Solana mainnet public RPC (<code>api.mainnet-beta.solana.com</code>), read-only — no wallet, no transactions.
+    Not financial advice — long-tail tokens are volatile and often illiquid; that's exactly why they need a lens.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LongTail Risk Agent — Token Due Diligence</title>
+<meta name="description" content="Paste a token, get a CoinGecko-powered risk score and due-diligence report in seconds.">
+<style>
+:root{--bg:#0a0e14;--panel:#111722;--border:#22304a;--text:#e8eef7;--muted:#8fa3bf;--green:#14f195;--purple:#9945ff;--up:#2ee6a8;--down:#ff5c7a;--amber:#ffb454}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 450px at 85% -10%,rgba(153,69,255,.18),transparent 60%),var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+main{max-width:920px;margin:0 auto;padding:28px 20px 48px}
+a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}
+h1{margin:6px 0 4px;font-size:1.9rem;letter-spacing:-.02em}h1 span{color:var(--green)}
+.muted{color:var(--muted)}.small{font-size:.85rem}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;margin-top:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1;min-width:220px;background:#0d1420;color:var(--text);border:1px solid var(--border);border-radius:9px;padding:11px 13px;font:inherit}
+.btn{background:linear-gradient(135deg,var(--green),#0bc47f);color:#04150c;border:0;border-radius:9px;padding:11px 18px;font-weight:700;cursor:pointer}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{border:1px solid var(--border);background:#0d1420;color:var(--muted);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:.87rem}
+.chip:hover{color:var(--text);border-color:var(--green)}
+.scorewrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.score{width:128px;height:128px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;border:8px solid var(--border)}
+.score b{font-size:2.1rem;line-height:1}.score span{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.07em}
+.verdict{font-size:1.25rem;font-weight:750}
+.factor{display:grid;grid-template-columns:190px 1fr 54px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(34,48,74,.6);font-size:.92rem}
+@media(max-width:620px){.factor{grid-template-columns:130px 1fr 44px}}
+.bar{height:10px;background:#0d1420;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:6px}
+.stat{background:#0d1420;border:1px solid var(--border);border-radius:10px;padding:11px 13px}
+.stat .l{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}.stat .v{font-weight:700;font-size:1.05rem;margin-top:2px}
+ul.flags{margin:6px 0;padding-left:20px}ul.flags li{margin:4px 0}
+.banner{border:1px solid rgba(255,92,122,.55);background:rgba(255,92,122,.09);border-radius:12px;padding:11px 14px;margin-top:16px}
+pre{white-space:pre-wrap;background:#0d1420;border:1px solid var(--border);border-radius:10px;padding:13px;font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+  <p class="muted small"><a href="index.html">← LongTail Lens dashboard</a> · AI Agents track</p>
+  <h1>LongTail <span>Risk Agent</span></h1>
+  <p class="muted">An autonomous due-diligence agent for long-tail tokens. Give it a token name or CoinGecko ID — it pulls live CoinGecko market, community and developer data, scores eight risk factors, and writes the report a human analyst would start with. Works keyless; reuses the API key saved on the dashboard if you set one.</p>
+
+  <section class="card">
+    <form class="row" id="form">
+      <input id="query" placeholder="Token name, symbol or CoinGecko ID — e.g. jupiter, raydium, bonk…" autocomplete="off" spellcheck="false">
+      <button class="btn" type="submit">Run due diligence</button>
+    </form>
+    <div class="chips">
+      <span class="muted small" style="align-self:center">Try a Solana long-tail token:</span>
+      <button class="chip" data-q="jupiter-exchange-solana">Jupiter (JUP)</button>
+      <button class="chip" data-q="raydium">Raydium (RAY)</button>
+      <button class="chip" data-q="bonk">Bonk (BONK)</button>
+      <button class="chip" data-q="pyth-network">Pyth (PYTH)</button>
+      <button class="chip" data-q="helium">Helium (HNT)</button>
+    </div>
+    <p class="muted small" id="status"></p>
+  </section>
+
+  <div id="sampleBanner" class="banner" hidden>⚠ <strong>SAMPLE DATA — API unreachable</strong> (DATA CONTOH — API tidak terjangkau). This report uses illustrative placeholder data.</div>
+  <section id="report"></section>
+
+  <footer class="muted small" style="margin-top:26px">Data: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. The score is a screening heuristic, not financial advice — always verify contracts, unlocks and liquidity on-chain before risking capital.</footer>
+</main>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtUSD(n){ if(n==null||!isFinite(n))return"—";const a=Math.abs(n);
+  if(a>=1e12)return"$"+(n/1e12).toFixed(2)+"T"; if(a>=1e9)return"$"+(n/1e9).toFixed(2)+"B";
+  if(a>=1e6)return"$"+(n/1e6).toFixed(2)+"M"; if(a>=1e3)return"$"+(n/1e3).toFixed(1)+"K"; return"$"+n.toFixed(2); }
+function fmtPrice(n){ if(n==null||!isFinite(n))return"—"; if(n>=1000)return"$"+n.toLocaleString("en-US",{maximumFractionDigits:0});
+  if(n>=1)return"$"+n.toFixed(2); if(n>=0.01)return"$"+n.toFixed(4); return"$"+n.toPrecision(3); }
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+function apiConfig(){
+  const key=localStorage.getItem("ltl_api_key")||"", type=localStorage.getItem("ltl_api_key_type")||"demo";
+  if(key&&type==="pro")return{base:"https://pro-api.coingecko.com/api/v3",headers:{"x-cg-pro-api-key":key}};
+  if(key)return{base:"https://api.coingecko.com/api/v3",headers:{"x-cg-demo-api-key":key}};
+  return{base:"https://api.coingecko.com/api/v3",headers:{}};
+}
+async function cg(path){
+  const {base,headers}=apiConfig();
+  const res=await fetch(base+path,{headers});
+  if(!res.ok)throw new Error("CoinGecko HTTP "+res.status);
+  return res.json();
+}
+async function resolveId(q){
+  q=q.trim().toLowerCase(); if(!q)throw new Error("Enter a token first.");
+  try{ return await cg("/coins/"+encodeURIComponent(q)+"?localization=false&tickers=false&market_data=true&community_data=true&developer_data=true&sparkline=false"); }
+  catch(e){
+    if(!/404/.test(e.message))throw e;
+    const s=await cg("/search?query="+encodeURIComponent(q));
+    const hit=(s.coins||[])[0];
+    if(!hit)throw new Error("No CoinGecko match for “"+q+"”.");
+    return cg("/coins/"+encodeURIComponent(hit.id)+"?localization=false&tickers=false&market_data=true&community_data=true&developer_data=true&sparkline=false");
+  }
+}
+
+/* Each factor scores RISK 0 (safest) … 100 (riskiest), with a plain-English note. */
+function scoreToken(c){
+  const md=c.market_data||{}, cd=c.community_data||{}, dd=c.developer_data||{};
+  const mcap=md.market_cap?.usd, vol=md.total_volume?.usd, fdv=md.fully_diluted_valuation?.usd;
+  const athChg=md.ath_change_percentage?.usd;
+  const chg24=md.price_change_percentage_24h, chg7=md.price_change_percentage_7d, chg30=md.price_change_percentage_30d;
+  const genesis=c.genesis_date?new Date(c.genesis_date):null;
+  const ageDays=genesis?Math.floor((Date.now()-genesis)/864e5):null;
+  const followers=cd.twitter_followers??null;
+  const volRatio=(mcap>0&&vol!=null)?vol/mcap:null;
+  const dilution=(mcap>0&&fdv)?fdv/mcap:null;
+  const F=[];
+  F.push({name:"Market-cap size",weight:18,
+    score:mcap==null?70:mcap>1e9?10:mcap>2.5e8?25:mcap>5e7?45:mcap>1e7?65:mcap>1e6?85:97,
+    note:"Market cap "+fmtUSD(mcap)+" (rank #"+(c.market_cap_rank??"—")+"). Smaller = easier to move, harder to exit."});
+  F.push({name:"Liquidity (vol / mcap)",weight:18,
+    score:volRatio==null?70:volRatio>0.3?12:volRatio>0.1?30:volRatio>0.03?55:volRatio>0.01?78:95,
+    note:"24h volume "+fmtUSD(vol)+" = "+(volRatio==null?"—":(volRatio*100).toFixed(1)+"%")+" of market cap. Low turnover means your exit moves the price."});
+  F.push({name:"ATH drawdown",weight:12,
+    score:athChg==null?60:athChg>-30?15:athChg>-60?35:athChg>-80?55:athChg>-95?78:95,
+    note:"Currently "+(athChg==null?"—":athChg.toFixed(1)+"%")+" from all-time high "+fmtPrice(md.ath?.usd)+". Deep drawdowns often mean trapped holders overhead."});
+  F.push({name:"Token age",weight:10,
+    score:ageDays==null?55:ageDays>1095?12:ageDays>365?30:ageDays>180?50:ageDays>60?72:92,
+    note:ageDays==null?"No genesis date on CoinGecko — treat as young until proven otherwise.":"Launched "+c.genesis_date+" ("+ageDays+" days ago). Young tokens have untested unlocks and thin holder bases."});
+  const vol30=Math.max(Math.abs(chg24||0)*2,Math.abs(chg7||0),Math.abs(chg30||0)/2);
+  F.push({name:"Volatility",weight:12,
+    score:clamp(vol30*1.6,5,97),
+    note:"Moves: 24h "+(chg24?.toFixed(1)??"—")+"%, 7d "+(chg7?.toFixed(1)??"—")+"%, 30d "+(chg30?.toFixed(1)??"—")+"%. Size positions for this swing, not for Bitcoin's."});
+  F.push({name:"Dilution (FDV / mcap)",weight:12,
+    score:dilution==null?55:dilution<1.2?12:dilution<2?32:dilution<4?58:dilution<8?80:95,
+    note:"FDV "+fmtUSD(fdv)+" vs market cap "+fmtUSD(mcap)+" ("+(dilution?dilution.toFixed(2)+"×":"—")+"). High FDV multiples mean future unlocks can dilute you."});
+  F.push({name:"Community footprint",weight:9,
+    score:followers==null?55:followers>500000?12:followers>100000?30:followers>25000?50:followers>5000?72:92,
+    note:followers==null?"Community data not reported by CoinGecko for this token — verify the audience manually before trusting exit liquidity.":followers.toLocaleString("en-US")+" X/Twitter followers per CoinGecko. Tiny audiences = exit liquidity is other people's attention."});
+  const commits=dd.commit_count_4_weeks;
+  F.push({name:"Developer activity",weight:9,
+    score:commits==null?55:commits>100?15:commits>30?32:commits>5?58:88,
+    note:commits==null?"No GitHub activity reported to CoinGecko.":commits+" commits in the last 4 weeks, "+(dd.pull_requests_merged??"—")+" PRs merged. Dead repos rarely revive."});
+  const total=Math.round(F.reduce((s,f)=>s+f.score*f.weight,0)/F.reduce((s,f)=>s+f.weight,0));
+  return{factors:F,total,mcap,vol,volRatio,dilution,athChg,ageDays,followers,chg24,chg7,chg30};
+}
+function verdict(score){
+  if(score<30)return["LOW RISK (for the long tail)","#2ee6a8","Established, liquid, and still standing. Normal long-tail caution applies."];
+  if(score<50)return["MODERATE RISK","#14f195","Tradeable with position sizing. Watch the flagged factors below."];
+  if(score<70)return["HIGH RISK","#ffb454","Speculative. Only money you can watch go to zero, and verify liquidity on-chain first."];
+  return["EXTREME RISK","#ff5c7a","Multiple structural red flags. Most tokens scoring here never recover. Avoid or treat as a lottery ticket."];
+}
+function render(c,sample){
+  const r=scoreToken(c),[label,color,blurb]=verdict(r.total);
+  const md=c.market_data||{};
+  const flags=r.factors.filter(f=>f.score>=65).map(f=>f.name+" — "+f.note);
+  const strengths=r.factors.filter(f=>f.score<=30).map(f=>f.name+" — "+f.note);
+  const platforms=Object.keys(c.platforms||{}).filter(p=>c.platforms[p]);
+  const onSolana=platforms.some(p=>/solana/i.test(p))||(c.categories||[]).some(x=>/solana/i.test(x));
+  const text=[
+    "LongTail Risk Agent — due-diligence report"+(sample?" (SAMPLE DATA)":""),
+    c.name+" ("+(c.symbol||"").toUpperCase()+") · rank #"+(c.market_cap_rank??"—")+" · "+fmtPrice(md.current_price?.usd),
+    "Risk score: "+r.total+"/100 — "+label,
+    "Market cap "+fmtUSD(r.mcap)+" · Volume 24h "+fmtUSD(r.vol)+" · Vol/MCap "+(r.volRatio==null?"—":r.volRatio.toFixed(2)+"×"),
+    "From ATH: "+(r.athChg==null?"—":r.athChg.toFixed(1)+"%")+" · Age: "+(r.ageDays==null?"unknown":r.ageDays+" days")+" · X followers: "+(r.followers==null?"not reported":r.followers.toLocaleString("en-US")),
+    "Red flags: "+(flags.length?flags.join(" | "):"none above threshold"),
+    "Strengths: "+(strengths.length?strengths.join(" | "):"none above threshold"),
+    "Data: CoinGecko API. Screening heuristic, not financial advice."
+  ].join("\n");
+  $("#report").innerHTML=`
+  <section class="card">
+    <div class="scorewrap">
+      <div class="score" style="border-color:${color}"><b style="color:${color}">${r.total}</b><span>risk / 100</span></div>
+      <div style="flex:1;min-width:240px">
+        <div class="verdict" style="color:${color}">${esc(c.name)} (${esc((c.symbol||"").toUpperCase())}) — ${label}</div>
+        <p class="muted" style="margin:6px 0">${blurb}</p>
+        <p class="small muted" style="margin:0">Rank #${c.market_cap_rank??"—"} · ${fmtPrice(md.current_price?.usd)} ·
+          ${onSolana?"◎ Solana ecosystem token · ":""}Categories: ${esc((c.categories||[]).slice(0,4).join(", ")||"—")}</p>
+      </div>
+    </div>
+    <div class="stats" style="margin-top:16px">
+      ${[["Market cap",fmtUSD(r.mcap)],["Volume 24h",fmtUSD(r.vol)],["Vol / MCap",r.volRatio==null?"—":r.volRatio.toFixed(2)+"×"],
+         ["24h / 7d / 30d",[r.chg24,r.chg7,r.chg30].map(v=>v==null?"—":(v>=0?"+":"")+v.toFixed(1)+"%").join(" / ")],
+         ["From ATH",r.athChg==null?"—":r.athChg.toFixed(1)+"%"],["FDV / MCap",r.dilution==null?"—":r.dilution.toFixed(2)+"×"],
+         ["Age",r.ageDays==null?"unknown":r.ageDays+" days"],["X followers",r.followers==null?"not reported":r.followers.toLocaleString("en-US")]]
+        .map(([l,v])=>`<div class="stat"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("")}
+    </div>
+  </section>
+  <section class="card"><h3 style="margin-top:0">Factor breakdown</h3>
+    ${r.factors.map(f=>{const col=f.score<30?"#2ee6a8":f.score<55?"#14f195":f.score<75?"#ffb454":"#ff5c7a";
+      return `<div class="factor"><span>${esc(f.name)}<br><span class="muted small">${esc(f.note)}</span></span>
+      <span class="bar"><i style="width:${f.score}%;background:${col}"></i></span><b style="color:${col};text-align:right">${Math.round(f.score)}</b></div>`;}).join("")}
+  </section>
+  <section class="card"><h3 style="margin-top:0">🚩 Red flags</h3>
+    ${flags.length?`<ul class="flags">${flags.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:'<p class="muted">No factor scored in the danger zone.</p>'}
+    <h3>✅ Strengths</h3>
+    ${strengths.length?`<ul class="flags">${strengths.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:'<p class="muted">No factor scored as a clear strength.</p>'}
+    <h3>Copy-paste report</h3><pre id="reportText">${esc(text)}</pre>
+    <button class="btn btn-ghost" id="copyBtn" type="button">Copy report</button>
+  </section>`;
+  $("#copyBtn").addEventListener("click",async()=>{
+    try{await navigator.clipboard.writeText(text);$("#copyBtn").textContent="Copied ✓";}
+    catch(e){$("#copyBtn").textContent="Select the text above to copy";}
+  });
+}
+function sampleCoin(name){
+  return{name:name||"Sample Solana Token",symbol:"smpl",market_cap_rank:187,categories:["Solana Ecosystem"],
+    genesis_date:new Date(Date.now()-210*864e5).toISOString().slice(0,10),platforms:{solana:"sample"},
+    market_data:{current_price:{usd:0.842},market_cap:{usd:6.4e7},total_volume:{usd:2.1e6},
+      fully_diluted_valuation:{usd:2.5e8},ath:{usd:3.9},ath_change_percentage:{usd:-78.4},
+      price_change_percentage_24h:6.2,price_change_percentage_7d:-11.5,price_change_percentage_30d:24.8},
+    community_data:{twitter_followers:18400},developer_data:{commit_count_4_weeks:17,pull_requests_merged:9}};
+}
+async function run(q){
+  $("#status").textContent="Agent is pulling CoinGecko data for “"+q+"”…";
+  $("#sampleBanner").hidden=true;
+  try{
+    const coin=await resolveId(q);
+    $("#status").textContent="Report generated from live CoinGecko data · "+new Date().toLocaleTimeString();
+    render(coin,false);
+  }catch(e){
+    console.warn(e);
+    $("#status").textContent="Live lookup failed ("+e.message+"). Showing a labelled sample report instead.";
+    $("#sampleBanner").hidden=false;
+    render(sampleCoin(q),true);
+  }
+}
+$("#form").addEventListener("submit",e=>{e.preventDefault();run($("#query").value);});
+document.querySelectorAll(".chip").forEach(ch=>ch.addEventListener("click",()=>{$("#query").value=ch.dataset.q;run(ch.dataset.q);}));
+const preset=new URLSearchParams(location.search).get("coin");
+if(preset){$("#query").value=preset;run(preset);}
+</script>
+</body>
+</html>
